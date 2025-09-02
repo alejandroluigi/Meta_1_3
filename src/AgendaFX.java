@@ -6,8 +6,8 @@ import javafx.scene.Scene;
 import javafx.scene.control.*;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
-import javafx.stage.Stage;
 import javafx.scene.layout.VBox;
+import javafx.stage.Stage;
 
 import java.sql.SQLException;
 
@@ -21,11 +21,12 @@ public class AgendaFX extends Application {
     private ObservableList<Telefono> telefonos;
     private ObservableList<Direccion> direcciones;
 
-    private PersonaDAO dao;
+    private PersonaService servicio;
 
     @Override
     public void start(Stage stage) {
-        dao = new PersonaDAO();
+        servicio = new PersonaService(new PersonaDAO());
+
         personas = FXCollections.observableArrayList();
         telefonos = FXCollections.observableArrayList();
         direcciones = FXCollections.observableArrayList();
@@ -34,20 +35,16 @@ public class AgendaFX extends Application {
         listaTelefonos = new ListView<>(telefonos);
         listaDirecciones = new ListView<>(direcciones);
 
-        // --- Botones Personas ---
         Button btnAgregar = new Button("Agregar Persona");
         Button btnEditar = new Button("Editar Persona");
         Button btnEliminar = new Button("Eliminar Persona");
 
-        // --- Botones Teléfonos ---
         Button btnAgregarTel = new Button("Agregar Teléfono");
         Button btnEliminarTel = new Button("Eliminar Teléfono");
 
-        // --- Botones Direcciones ---
         Button btnAgregarDir = new Button("Agregar Dirección");
         Button btnEliminarDir = new Button("Eliminar Dirección");
 
-        // Layout botones
         HBox botonesPersonas = new HBox(10, btnAgregar, btnEditar, btnEliminar);
         HBox botonesTelefonos = new HBox(10, btnAgregarTel, btnEliminarTel);
         HBox botonesDirecciones = new HBox(10, btnAgregarDir, btnEliminarDir);
@@ -59,23 +56,19 @@ public class AgendaFX extends Application {
         BorderPane root = new BorderPane();
         root.setLeft(listaPersonas);
 
-        // Zona central → teléfonos y direcciones
         SplitPane centerPane = new SplitPane(listaTelefonos, listaDirecciones);
         root.setCenter(centerPane);
 
-        // Zona superior e inferior
         root.setTop(botonesPersonas);
         root.setBottom(new VBox(10, botonesTelefonos, botonesDirecciones));
 
         Scene scene = new Scene(root, 800, 500);
         stage.setScene(scene);
-        stage.setTitle("Agenda 2.0");
+        stage.setTitle("Agenda 2.0 (SOLID)");
         stage.show();
 
-        // --- Cargar datos iniciales ---
         cargarPersonas();
 
-        // --- Selección de persona → cargar teléfonos y direcciones ---
         listaPersonas.getSelectionModel().selectedItemProperty().addListener((obs, oldVal, nueva) -> {
             if (nueva != null) {
                 cargarTelefonos(nueva.getId());
@@ -83,7 +76,6 @@ public class AgendaFX extends Application {
             }
         });
 
-        // --- Agregar Persona ---
         btnAgregar.setOnAction(e -> {
             TextInputDialog dialog = new TextInputDialog();
             dialog.setTitle("Agregar Persona");
@@ -92,7 +84,7 @@ public class AgendaFX extends Application {
 
             dialog.showAndWait().ifPresent(nombre -> {
                 try {
-                    dao.agregarPersona(nombre);
+                    servicio.registrarPersona(nombre);
                     cargarPersonas();
                 } catch (SQLException ex) {
                     ex.printStackTrace();
@@ -100,7 +92,6 @@ public class AgendaFX extends Application {
             });
         });
 
-        // --- Editar Persona ---
         btnEditar.setOnAction(e -> {
             Persona seleccionada = listaPersonas.getSelectionModel().getSelectedItem();
             if (seleccionada == null) return;
@@ -112,7 +103,7 @@ public class AgendaFX extends Application {
 
             dialog.showAndWait().ifPresent(nombre -> {
                 try {
-                    dao.actualizarPersona(seleccionada.getId(), nombre);
+                    servicio.modificarPersona(seleccionada.getId(), nombre);
                     cargarPersonas();
                 } catch (SQLException ex) {
                     ex.printStackTrace();
@@ -120,7 +111,6 @@ public class AgendaFX extends Application {
             });
         });
 
-        // --- Eliminar Persona ---
         btnEliminar.setOnAction(e -> {
             Persona seleccionada = listaPersonas.getSelectionModel().getSelectedItem();
             if (seleccionada == null) return;
@@ -133,7 +123,7 @@ public class AgendaFX extends Application {
             alert.showAndWait().ifPresent(res -> {
                 if (res == ButtonType.OK) {
                     try {
-                        dao.eliminarPersona(seleccionada.getId());
+                        servicio.borrarPersona(seleccionada.getId());
                         cargarPersonas();
                         telefonos.clear();
                         direcciones.clear();
@@ -144,7 +134,6 @@ public class AgendaFX extends Application {
             });
         });
 
-        // --- Agregar Teléfono ---
         btnAgregarTel.setOnAction(e -> {
             Persona seleccionada = listaPersonas.getSelectionModel().getSelectedItem();
             if (seleccionada == null) return;
@@ -156,7 +145,7 @@ public class AgendaFX extends Application {
 
             dialog.showAndWait().ifPresent(numero -> {
                 try {
-                    dao.agregarTelefono(seleccionada.getId(), numero);
+                    servicio.registrarTelefono(seleccionada.getId(), numero);
                     cargarTelefonos(seleccionada.getId());
                 } catch (SQLException ex) {
                     ex.printStackTrace();
@@ -164,7 +153,6 @@ public class AgendaFX extends Application {
             });
         });
 
-        // --- Eliminar Teléfono ---
         btnEliminarTel.setOnAction(e -> {
             Telefono seleccionado = listaTelefonos.getSelectionModel().getSelectedItem();
             if (seleccionado == null) return;
@@ -177,7 +165,7 @@ public class AgendaFX extends Application {
             alert.showAndWait().ifPresent(res -> {
                 if (res == ButtonType.OK) {
                     try {
-                        dao.eliminarTelefono(seleccionado.getId());
+                        servicio.borrarTelefono(seleccionado.getId());
                         cargarTelefonos(seleccionado.getPersonaId());
                     } catch (SQLException ex) {
                         ex.printStackTrace();
@@ -186,7 +174,6 @@ public class AgendaFX extends Application {
             });
         });
 
-        // --- Agregar Dirección ---
         btnAgregarDir.setOnAction(e -> {
             Persona seleccionada = listaPersonas.getSelectionModel().getSelectedItem();
             if (seleccionada == null) return;
@@ -198,7 +185,7 @@ public class AgendaFX extends Application {
 
             dialog.showAndWait().ifPresent(direccion -> {
                 try {
-                    dao.agregarDireccion(seleccionada.getId(), direccion);
+                    servicio.registrarDireccion(seleccionada.getId(), direccion);
                     cargarDirecciones(seleccionada.getId());
                 } catch (SQLException ex) {
                     ex.printStackTrace();
@@ -206,7 +193,6 @@ public class AgendaFX extends Application {
             });
         });
 
-        // --- Eliminar Dirección ---
         btnEliminarDir.setOnAction(e -> {
             Persona persona = listaPersonas.getSelectionModel().getSelectedItem();
             Direccion direccion = listaDirecciones.getSelectionModel().getSelectedItem();
@@ -220,7 +206,7 @@ public class AgendaFX extends Application {
             alert.showAndWait().ifPresent(res -> {
                 if (res == ButtonType.OK) {
                     try {
-                        dao.eliminarDireccion(persona.getId(), direccion.getId());
+                        servicio.borrarDireccion(persona.getId(), direccion.getId());
                         cargarDirecciones(persona.getId());
                     } catch (SQLException ex) {
                         ex.printStackTrace();
@@ -230,10 +216,9 @@ public class AgendaFX extends Application {
         });
     }
 
-    // --- MÉTODOS AUXILIARES ---
     private void cargarPersonas() {
         try {
-            personas.setAll(dao.listarPersonas());
+            personas.setAll(servicio.obtenerPersonas());
         } catch (SQLException e) {
             e.printStackTrace();
         }
@@ -241,7 +226,7 @@ public class AgendaFX extends Application {
 
     private void cargarTelefonos(int personaId) {
         try {
-            telefonos.setAll(dao.listarTelefonos(personaId));
+            telefonos.setAll(servicio.obtenerTelefonos(personaId));
         } catch (SQLException e) {
             e.printStackTrace();
         }
@@ -249,7 +234,7 @@ public class AgendaFX extends Application {
 
     private void cargarDirecciones(int personaId) {
         try {
-            direcciones.setAll(dao.listarDirecciones(personaId));
+            direcciones.setAll(servicio.obtenerDirecciones(personaId));
         } catch (SQLException e) {
             e.printStackTrace();
         }
@@ -259,4 +244,3 @@ public class AgendaFX extends Application {
         launch(args);
     }
 }
-
